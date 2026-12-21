@@ -1,0 +1,40 @@
+name: Build AD5X Z-Mod Arcade Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set version from tag or VERSION file
+        id: meta
+        run: |
+          if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
+            VER="${GITHUB_REF#refs/tags/v}"
+          else
+            VER="$(tr -d '[:space:]' < VERSION)"
+          fi
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "${VER}" > VERSION
+
+      - name: Package release archive
+        run: |
+          VER="${{ steps.meta.outputs.version }}"
+          ARCHIVE="ad5x-zmod-arcade-${VER}.tar.gz"
+          tar --exclude=".git" --exclude=".github" --exclude="__pycache__" -czf "${ARCHIVE}" .
+          sha256sum "${ARCHIVE}" > "${ARCHIVE}.sha256"
+          mkdir -p dist
+          mv "${ARCHIVE}" "${ARCHIVE}.sha256" dist/
+
+      - name: Upload release assets to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
